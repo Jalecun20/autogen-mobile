@@ -17,9 +17,9 @@ jobs:
           import urllib.request, json, os
           tok = os.environ['GITHUB_TOKEN']
           repo = os.environ['GITHUB_REPOSITORY']
-          req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/assets',
+          req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases',
                headers={'Authorization': f'Bearer {tok}'})
-          assets = {a['name']: a['id'] for a in json.loads(urllib.request.urlopen(req).read())}
+          assets = {a['name']: a['id'] for a in json.loads(urllib.request.urlopen(req).read())[0]['assets']}
           os.makedirs('app/src/main/assets', exist_ok=True)
           parts = sorted(n for n in assets if n.startswith('rootfs-v2.tar.gz.part'))
           for n in parts:
