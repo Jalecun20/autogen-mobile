@@ -1,0 +1,83 @@
+#!/bin/sh
+# ============================================================
+# AutoGen Mobile 一键安装器
+# 适用环境: Termux + proot-distro (Ubuntu / Debian / Alpine)
+# 用法: sh autogen-mobile-installer.sh
+# ============================================================
+set -e
+
+INSTALL_DIR="$HOME/autogen-mobile"
+echo "==> 部署到 $INSTALL_DIR"
+mkdir -p "$INSTALL_DIR/work_dir"
+
+# ---------- 1. 系统依赖 ----------
+SYS_OK=1
+if command -v apt >/dev/null 2>&1; then
+    echo "==> 安装系统包 (apt)"
+    apt update -qq >/dev/null 2>&1
+    apt install -y -qq python3 python3-pip python3-venv git >/dev/null 2>&1 || true
+elif command -v apk >/dev/null 2>&1; then
+    echo "==> 安装系统包 (apk)"
+    apk add --no-cache python3 py3-pip git >/dev/null 2>&1 || true
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "错误: python3 不可用且无法安装，请检查沙盒网络/源"; exit 1
+fi
+
+# ---------- 2. Python 依赖 ----------
+echo "==> 安装 Python 依赖 (首次约 1-3 分钟)"
+PIP="pip3"
+$PIP install --quiet pyautogen fastapi uvicorn autogen-ext openai tiktoken tenacity 2>/dev/null \
+    || $PIP install --quiet --break-system-packages pyautogen fastapi uvicorn autogen-ext openai tiktoken tenacity
+
+# ---------- 3. 写入应用文件 ----------
+echo "==> 写入应用文件"
+echo "aW1wb3J0IG9zCmZyb20gZmFzdGFwaSBpbXBvcnQgRmFzdEFQSSwgSFRUUEV4Y2VwdGlvbgpmcm9tIGZhc3RhcGkucmVzcG9uc2VzIGltcG9ydCBGaWxlUmVzcG9uc2UKZnJvbSBweWRhbnRpYyBpbXBvcnQgQmFzZU1vZGVsCmltcG9ydCB1dmljb3JuCgpmcm9tIGF1dG9nZW5fYWdlbnRjaGF0LmFnZW50cyBpbXBvcnQgQXNzaXN0YW50QWdlbnQsIENvZGVFeGVjdXRvckFnZW50CmZyb20gYXV0b2dlbl9hZ2VudGNoYXQuY29uZGl0aW9ucyBpbXBvcnQgVGV4dE1lbnRpb25UZXJtaW5hdGlvbiwgTWF4TWVzc2FnZVRlcm1pbmF0aW9uCmZyb20gYXV0b2dlbl9hZ2VudGNoYXQudGVhbXMgaW1wb3J0IFJvdW5kUm9iaW5Hcm91cENoYXQKZnJvbSBhdXRvZ2VuX2V4dC5jb2RlX2V4ZWN1dG9ycy5sb2NhbCBpbXBvcnQgTG9jYWxDb21tYW5kTGluZUNvZGVFeGVjdXRvcgpmcm9tIGF1dG9nZW5fZXh0Lm1vZGVscy5vcGVuYWkgaW1wb3J0IE9wZW5BSUNoYXRDb21wbGV0aW9uQ2xpZW50CmZyb20gYXV0b2dlbl9jb3JlLm1vZGVscyBpbXBvcnQgTW9kZWxJbmZvLCBNb2RlbEZhbWlseQoKYXBwID0gRmFzdEFQSSh0aXRsZT0iQXV0b0dlbiBNb2JpbGUgQnJhaW4iKQoKIyA9PT09PT09PT09PT0g6YWN572u5Yy65Z+fID09PT09PT09PT09PQojIOaUr+aMgSBPcGVuQUkg5YW85a655o6l5Y+j77ya5Y+v6YCa6L+H546v5aKD5Y+Y6YePIEJBU0VfVVJMIOaMh+WQkeS7u+aEj+WFvOWuueerr+eCuSjlpoIgT2xsYW1h44CBRGVlcFNlZWvjgIFPcGVuUm91dGVyIOetiSkKQVBJX0tFWSA9IG9zLmVudmlyb24uZ2V0KCJPUEVOQUlfQVBJX0tFWSIsICJtYWdwaWUiKQpNT0RFTCA9IG9zLmVudmlyb24uZ2V0KCJNT0RFTCIsICJncm91cC9mYXN0ZXN0LWZpcnN0IikKQkFTRV9VUkwgPSBvcy5lbnZpcm9uLmdldCgiQkFTRV9VUkwiLCAiaHR0cDovLzEyNy4wLjAuMTozNDI1L3YxIikKCmRlZiBtYWtlX2xsbSgpOgogICAga3dhcmdzID0geyJtb2RlbCI6IE1PREVMLCAiYXBpX2tleSI6IEFQSV9LRVl9CiAgICBpZiBCQVNFX1VSTDoKICAgICAgICBrd2FyZ3NbImJhc2VfdXJsIl0gPSBCQVNFX1VSTAogICAgIyDpnZ4gT3BlbkFJIOWumOaWueaooeWei+WQje+8jOmcgOaYvuW8j+aPkOS+m+iDveWKm+aPj+i/sAogICAga3dhcmdzWyJtb2RlbF9pbmZvIl0gPSBNb2RlbEluZm8odmlzaW9uPUZhbHNlLCBmdW5jdGlvbl9jYWxsaW5nPVRydWUsIGpzb25fb3V0cHV0PUZhbHNlLCBmYW1pbHk9TW9kZWxGYW1pbHkuR1BUXzRPKQogICAgcmV0dXJuIE9wZW5BSUNoYXRDb21wbGV0aW9uQ2xpZW50KCoqa3dhcmdzKQoKV09SS19ESVIgPSBvcy5wYXRoLmpvaW4ob3MucGF0aC5kaXJuYW1lKG9zLnBhdGguYWJzcGF0aChfX2ZpbGVfXykpLCAid29ya19kaXIiKQpvcy5tYWtlZGlycyhXT1JLX0RJUiwgZXhpc3Rfb2s9VHJ1ZSkKCmRlZiBjcmVhdGVfdGVhbSgpOgogICAgZXhlY3V0b3IgPSBDb2RlRXhlY3V0b3JBZ2VudCgKICAgICAgICBuYW1lPSJFeGVjdXRvciIsCiAgICAgICAgY29kZV9leGVjdXRvcj1Mb2NhbENvbW1hbmRMaW5lQ29kZUV4ZWN1dG9yKHdvcmtfZGlyPVdPUktfRElSKSwKICAgICkKICAgIGV4cGVydCA9IEFzc2lzdGFudEFnZW50KAogICAgICAgIG5hbWU9IkV4cGVydCIsCiAgICAgICAgbW9kZWxfY2xpZW50PW1ha2VfbGxtKCksCiAgICAgICAgc3lzdGVtX21lc3NhZ2U9IuS9oOaYr+S4gOS4qumhtuWwlueahOi9r+S7tuW3peeoi+W4iOOAgumcgOimgeiuoeeul+aIlueUn+aIkOaWh+S7tuaXtu+8jOe8luWGmSBQeXRob24g5Luj56CB5p2l6Kej5Yaz6Zeu6aKY44CCIiwKICAgICkKICAgIHJldHVybiBSb3VuZFJvYmluR3JvdXBDaGF0KAogICAgICAgIFtleHBlcnQsIGV4ZWN1dG9yXSwKICAgICAgICB0ZXJtaW5hdGlvbl9jb25kaXRpb249VGV4dE1lbnRpb25UZXJtaW5hdGlvbigiQVBQUk9WRSIpIHwgTWF4TWVzc2FnZVRlcm1pbmF0aW9uKDgpLAogICAgKQoKY2xhc3MgQ2hhdFJlcXVlc3QoQmFzZU1vZGVsKToKICAgIHByb21wdDogc3RyCgpCQVNFID0gb3MucGF0aC5kaXJuYW1lKG9zLnBhdGguYWJzcGF0aChfX2ZpbGVfXykpCgpAYXBwLmdldCgiLyIpCmFzeW5jIGRlZiBpbmRleCgpOgogICAgcmV0dXJuIEZpbGVSZXNwb25zZShvcy5wYXRoLmpvaW4oQkFTRSwgImluZGV4Lmh0bWwiKSkKCkBhcHAuZ2V0KCIvbWFuaWZlc3QuanNvbiIpCmFzeW5jIGRlZiBtYW5pZmVzdCgpOgogICAgcmV0dXJuIEZpbGVSZXNwb25zZShvcy5wYXRoLmpvaW4oQkFTRSwgIm1hbmlmZXN0Lmpzb24iKSkKCkBhcHAuZ2V0KCIvaGVhbHRoIikKYXN5bmMgZGVmIGhlYWx0aCgpOgogICAgcmV0dXJuIHsic3RhdHVzIjogIm9rIiwgIm1vZGVsIjogTU9ERUwsICJ3b3JrX2RpciI6IFdPUktfRElSfQoKQGFwcC5wb3N0KCIvY2hhdCIpCmFzeW5jIGRlZiBjaGF0KHJlcXVlc3Q6IENoYXRSZXF1ZXN0KToKICAgIHRyeToKICAgICAgICB0ZWFtID0gY3JlYXRlX3RlYW0oKQogICAgICAgIHJlc3VsdCA9IGF3YWl0IHRlYW0ucnVuKHRhc2s9cmVxdWVzdC5wcm9tcHQpCiAgICAgICAgcmV0dXJuIHsic3RhdHVzIjogInN1Y2Nlc3MiLCAicmVzcG9uc2UiOiByZXN1bHQubWVzc2FnZXNbLTFdLmNvbnRlbnQsICJ3b3JrX2RpciI6IFdPUktfRElSfQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgICAgIHJhaXNlIEhUVFBFeGNlcHRpb24oc3RhdHVzX2NvZGU9NTAwLCBkZXRhaWw9c3RyKGUpKQoKaWYgX19uYW1lX18gPT0gIl9fbWFpbl9fIjoKICAgIHV2aWNvcm4ucnVuKGFwcCwgaG9zdD0iMC4wLjAuMCIsIHBvcnQ9ODAwMCkK" | base64 -d > "$INSTALL_DIR/server.py"
+echo "PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9InpoIj4KPGhlYWQ+CjxtZXRhIGNoYXJzZXQ9IlVURi04Ij4KPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwgaW5pdGlhbC1zY2FsZT0xLCB2aWV3cG9ydC1maXQ9Y292ZXIiPgo8bWV0YSBuYW1lPSJtb2JpbGUtd2ViLWFwcC1jYXBhYmxlIiBjb250ZW50PSJ5ZXMiPgo8bWV0YSBuYW1lPSJhcHBsZS1tb2JpbGUtd2ViLWFwcC1jYXBhYmxlIiBjb250ZW50PSJ5ZXMiPgo8dGl0bGU+QXV0b0dlbiBNb2JpbGU8L3RpdGxlPgo8bGluayByZWw9Im1hbmlmZXN0IiBocmVmPSIvbWFuaWZlc3QuanNvbiI+CjxzdHlsZT4KICA6cm9vdCB7IC0tYmc6IzBmMTQyMDsgLS1wYW5lbDojMWEyMjMzOyAtLWFjY2VudDojNGY4Y2ZmOyAtLXRleHQ6I2U4ZWVmOTsgLS1kaW06IzhmYTBiZjsgLS1vazojMzlkOThhOyB9CiAgKiB7IGJveC1zaXppbmc6Ym9yZGVyLWJveDsgbWFyZ2luOjA7IHBhZGRpbmc6MDsgfQogIGJvZHkgeyBiYWNrZ3JvdW5kOnZhcigtLWJnKTsgY29sb3I6dmFyKC0tdGV4dCk7IGZvbnQtZmFtaWx5Oi1hcHBsZS1zeXN0ZW0sIlBpbmdGYW5nIFNDIiwiTm90byBTYW5zIFNDIixzYW5zLXNlcmlmOyBoZWlnaHQ6MTAwZHZoOyBkaXNwbGF5OmZsZXg7IGZsZXgtZGlyZWN0aW9uOmNvbHVtbjsgfQogIGhlYWRlciB7IHBhZGRpbmc6MTRweCAxNnB4OyBiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTsgZGlzcGxheTpmbGV4OyBhbGlnbi1pdGVtczpjZW50ZXI7IGdhcDoxMHB4OyBib3gtc2hhZG93OjAgMnB4IDhweCByZ2JhKDAsMCwwLC4zNSk7IHotaW5kZXg6MjsgfQogIC5sb2dvIHsgd2lkdGg6MzRweDtoZWlnaHQ6MzRweDtib3JkZXItcmFkaXVzOjlweDtiYWNrZ3JvdW5kOmxpbmVhci1ncmFkaWVudCgxMzVkZWcsIzRmOGNmZiwjOWE1Y2ZmKTtkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2p1c3RpZnktY29udGVudDpjZW50ZXI7Zm9udC13ZWlnaHQ6NzAwO2ZvbnQtc2l6ZToxNnB4O30KICBoZWFkZXIgaDEgeyBmb250LXNpemU6MTZweDsgZmxleDoxOyB9CiAgLnN0YXR1cyB7IGZvbnQtc2l6ZToxMnB4OyBjb2xvcjp2YXIoLS1kaW0pOyBkaXNwbGF5OmZsZXg7IGFsaWduLWl0ZW1zOmNlbnRlcjsgZ2FwOjZweDt9CiAgLmRvdCB7IHdpZHRoOjhweDtoZWlnaHQ6OHB4O2JvcmRlci1yYWRpdXM6NTAlO2JhY2tncm91bmQ6I2UwNTI1MjsgfQogIC5kb3Qub24geyBiYWNrZ3JvdW5kOnZhcigtLW9rKTsgfQogICNsb2cgeyBmbGV4OjE7IG92ZXJmbG93LXk6YXV0bzsgcGFkZGluZzoxNnB4IDE0cHg7IGRpc3BsYXk6ZmxleDsgZmxleC1kaXJlY3Rpb246Y29sdW1uOyBnYXA6MTJweDsgfQogIC5tc2cgeyBtYXgtd2lkdGg6ODYlOyBwYWRkaW5nOjExcHggMTRweDsgYm9yZGVyLXJhZGl1czoxNHB4OyBmb250LXNpemU6MTQuNXB4OyBsaW5lLWhlaWdodDoxLjU1OyB3aGl0ZS1zcGFjZTpwcmUtd3JhcDsgd29yZC1icmVhazpicmVhay13b3JkOyB9CiAgLnVzZXIgeyBhbGlnbi1zZWxmOmZsZXgtZW5kOyBiYWNrZ3JvdW5kOnZhcigtLWFjY2VudCk7IGNvbG9yOiNmZmY7IGJvcmRlci1ib3R0b20tcmlnaHQtcmFkaXVzOjRweDsgfQogIC5ib3QgIHsgYWxpZ24tc2VsZjpmbGV4LXN0YXJ0OyBiYWNrZ3JvdW5kOnZhcigtLXBhbmVsKTsgYm9yZGVyLWJvdHRvbS1sZWZ0LXJhZGl1czo0cHg7IH0KICAuc3lzICB7IGFsaWduLXNlbGY6Y2VudGVyOyBmb250LXNpemU6MTJweDsgY29sb3I6dmFyKC0tZGltKTsgYmFja2dyb3VuZDpub25lOyBwYWRkaW5nOjJweDsgfQogIC50aGlua2luZyB7IGNvbG9yOnZhcigtLWRpbSk7IGZvbnQtc3R5bGU6aXRhbGljOyB9CiAgZm9vdGVyIHsgcGFkZGluZzoxMHB4IDEycHggY2FsYygxMHB4ICsgZW52KHNhZmUtYXJlYS1pbnNldC1ib3R0b20pKTsgYmFja2dyb3VuZDp2YXIoLS1wYW5lbCk7IGRpc3BsYXk6ZmxleDsgZ2FwOjhweDsgfQogICNpbnAgeyBmbGV4OjE7IGJhY2tncm91bmQ6IzBkMTIyMDsgYm9yZGVyOjFweCBzb2xpZCAjMmEzNTUwOyBjb2xvcjp2YXIoLS10ZXh0KTsgYm9yZGVyLXJhZGl1czoyMnB4OyBwYWRkaW5nOjExcHggMTZweDsgZm9udC1zaXplOjE1cHg7IG91dGxpbmU6bm9uZTsgfQogICNpbnA6Zm9jdXMgeyBib3JkZXItY29sb3I6dmFyKC0tYWNjZW50KTsgfQogIGJ1dHRvbiB7IGJhY2tncm91bmQ6dmFyKC0tYWNjZW50KTsgY29sb3I6I2ZmZjsgYm9yZGVyOm5vbmU7IGJvcmRlci1yYWRpdXM6MjJweDsgcGFkZGluZzowIDIwcHg7IGZvbnQtc2l6ZToxNXB4OyBmb250LXdlaWdodDo2MDA7IH0KICBidXR0b246ZGlzYWJsZWQgeyBvcGFjaXR5Oi40NTsgfQo8L3N0eWxlPgo8L2hlYWQ+Cjxib2R5Pgo8aGVhZGVyPgogIDxkaXYgY2xhc3M9ImxvZ28iPkE8L2Rpdj4KICA8aDE+QXV0b0dlbiBNb2JpbGU8L2gxPgogIDxkaXYgY2xhc3M9InN0YXR1cyI+PHNwYW4gY2xhc3M9ImRvdCIgaWQ9ImRvdCI+PC9zcGFuPjxzcGFuIGlkPSJzdGF0dXN0ZXh0Ij7mo4DmtYvkuK3igKY8L3NwYW4+PC9kaXY+CjwvaGVhZGVyPgo8ZGl2IGlkPSJsb2ciPgogIDxkaXYgY2xhc3M9Im1zZyBzeXMiPkFnZW50IOWboumYn+W3suWwsee7qu+8mkV4cGVydO+8iOS4k+Wutu+8iSsgRXhlY3V0b3LvvIjku6PnoIHmiafooYzlmajvvInjgILmqKHlnovnu48gTWFncGllIOa0vuWPkeOAgjwvZGl2PgogIDxkaXYgY2xhc3M9Im1zZyBib3QiPuS9oOWlve+8geaIkeaYr+S9oOeahOWkmiBBZ2VudCDliqnmiYvjgILlj6/ku6XorqnmiJHlhpnku6PnoIHjgIHnrpfmlbDmja7jgIHnlJ/miJDmlofku7bvvIzkvovlpoLvvJo8YnI+44CM6K6h566XIDEg5YiwIDEwMCDnmoTotKjmlbDlubbkv53lrZjjgI08L2Rpdj4KPC9kaXY+Cjxmb290ZXI+CiAgPGlucHV0IGlkPSJpbnAiIHBsYWNlaG9sZGVyPSLovpPlhaXku7vliqHigKYiIGF1dG9jb21wbGV0ZT0ib2ZmIj4KICA8YnV0dG9uIGlkPSJzZW5kIj7lj5HpgIE8L2J1dHRvbj4KPC9mb290ZXI+CjxzY3JpcHQ+CmNvbnN0IGxvZyA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdsb2cnKTsKY29uc3QgaW5wID0gZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2lucCcpOwpjb25zdCBidG4gPSBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnc2VuZCcpOwoKYXN5bmMgZnVuY3Rpb24gY2hlY2tIZWFsdGgoKSB7CiAgdHJ5IHsKICAgIGNvbnN0IGggPSBhd2FpdCAoYXdhaXQgZmV0Y2goJy9oZWFsdGgnKSkuanNvbigpOwogICAgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ2RvdCcpLmNsYXNzTGlzdC5hZGQoJ29uJyk7CiAgICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgnc3RhdHVzdGV4dCcpLnRleHRDb250ZW50ID0gaC5tb2RlbDsKICB9IGNhdGNoKGUpIHsKICAgIGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCdzdGF0dXN0ZXh0JykudGV4dENvbnRlbnQgPSAn56a757q/JzsKICB9Cn0KY2hlY2tIZWFsdGgoKTsgc2V0SW50ZXJ2YWwoY2hlY2tIZWFsdGgsIDE1MDAwKTsKCmZ1bmN0aW9uIGFkZChjbHMsIHRleHQpIHsKICBjb25zdCBkID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7CiAgZC5jbGFzc05hbWUgPSAnbXNnICcgKyBjbHM7CiAgZC50ZXh0Q29udGVudCA9IHRleHQ7CiAgbG9nLmFwcGVuZENoaWxkKGQpOyBsb2cuc2Nyb2xsVG9wID0gbG9nLnNjcm9sbEhlaWdodDsKICByZXR1cm4gZDsKfQoKYXN5bmMgZnVuY3Rpb24gc2VuZCgpIHsKICBjb25zdCB0ZXh0ID0gaW5wLnZhbHVlLnRyaW0oKTsKICBpZiAoIXRleHQpIHJldHVybjsKICBpbnAudmFsdWUgPSAnJzsKICBhZGQoJ3VzZXInLCB0ZXh0KTsKICBidG4uZGlzYWJsZWQgPSB0cnVlOwogIGNvbnN0IHRoID0gYWRkKCdib3QnLCAnQWdlbnQg5Zui6Zif5bel5L2c5Lit4oCmJyk7CiAgdGguY2xhc3NMaXN0LmFkZCgndGhpbmtpbmcnKTsKICB0cnkgewogICAgY29uc3QgciA9IGF3YWl0IGZldGNoKCcvY2hhdCcsIHttZXRob2Q6J1BPU1QnLCBoZWFkZXJzOnsnQ29udGVudC1UeXBlJzonYXBwbGljYXRpb24vanNvbid9LCBib2R5OiBKU09OLnN0cmluZ2lmeSh7cHJvbXB0OnRleHR9KX0pOwogICAgY29uc3QgZCA9IGF3YWl0IHIuanNvbigpOwogICAgdGgucmVtb3ZlKCk7CiAgICBpZiAoIXIub2spIGFkZCgnYm90JywgJ+KaoO+4jyAnICsgKGQuZGV0YWlsIHx8IHIuc3RhdHVzKSk7CiAgICBlbHNlIGFkZCgnYm90JywgZC5yZXNwb25zZSk7CiAgfSBjYXRjaChlKSB7CiAgICB0aC5yZW1vdmUoKTsgYWRkKCdib3QnLCAn4pqg77iPIOivt+axguWksei0pe+8micgKyBlKTsKICB9CiAgYnRuLmRpc2FibGVkID0gZmFsc2U7IGlucC5mb2N1cygpOwp9CmJ0bi5vbmNsaWNrID0gc2VuZDsKaW5wLmFkZEV2ZW50TGlzdGVuZXIoJ2tleWRvd24nLCBlID0+IHsgaWYgKGUua2V5ID09PSAnRW50ZXInICYmICFlLmlzQ29tcG9zaW5nKSBzZW5kKCk7IH0pOwo8L3NjcmlwdD4KPC9ib2R5Pgo8L2h0bWw+Cg==" | base64 -d > "$INSTALL_DIR/index.html"
+echo "$MANIFEST_B64" | base64 -d > "$INSTALL_DIR/manifest.json"
+
+# ---------- 4. 配置文件 ----------
+if [ ! -f "$INSTALL_DIR/config.env" ]; then
+cat > "$INSTALL_DIR/config.env" << 'CONF'
+# Magpie 模型网关配置（改成你自己的）
+export BASE_URL="http://127.0.0.1:3425/v1"
+export API_KEY="magpie"
+export MODEL="group/fastest-first"
+CONF
+fi
+
+# ---------- 5. 启停脚本 ----------
+cat > "$INSTALL_DIR/start.sh" << 'START'
+#!/bin/sh
+cd "$HOME/autogen-mobile"
+. ./config.env
+if [ -f server.pid ] && kill -0 "$(cat server.pid)" 2>/dev/null; then
+    echo "已在运行 (PID $(cat server.pid))"
+    exit 0
+fi
+nohup python3 server.py > server.log 2>&1 &
+echo $! > server.pid
+sleep 3
+echo "✅ AutoGen 后端已启动: http://127.0.0.1:8000 (PID $(cat server.pid))"
+START
+
+cat > "$INSTALL_DIR/stop.sh" << 'STOP'
+#!/bin/sh
+cd "$HOME/autogen-mobile"
+if [ -f server.pid ]; then
+    kill "$(cat server.pid)" 2>/dev/null && echo "已停止"
+    rm -f server.pid
+else
+    echo "未在运行"
+fi
+STOP
+chmod +x "$INSTALL_DIR/start.sh" "$INSTALL_DIR/stop.sh"
+
+echo ""
+echo "======================================================"
+echo "✅ 安装完成!"
+echo "   启动:  $INSTALL_DIR/start.sh   (建议先 termux-wake-lock)"
+echo "   停止:  $INSTALL_DIR/stop.sh"
+echo "   配置:  $INSTALL_DIR/config.env"
+echo "   之后打开 AutoGen Mobile APK 即可使用"
+echo "======================================================"
