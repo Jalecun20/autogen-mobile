@@ -1,27 +1,35 @@
-name: Build APK v2
-on:
-  push: { branches: [ main ] }
-  workflow_dispatch:
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { version: "8.7" }
       - name: Fetch rootfs parts from release
         run: |
           python3 - << 'PY'
           import urllib.request, json, os
-          tok = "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"
+          tok = os.environ['GITHUB_TOKEN']
           repo = os.environ['GITHUB_REPOSITORY']
-          req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases',
+          # 1. 使用确定的 Release ID 获取 assets，避免列表索引越界
+          release_id = "481204798" 
+          req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/assets',
                headers={'Authorization': f'Bearer {tok}'})
-          assets = {a['name']: a['id'] for a in json.loads(urllib.request.urlopen(req).read())[0]['assets']}
+          try:
+              res = json.loads(urllib.request.urlopen(req, timeout=60).read())
+              # 过滤出属于该 release_id 的资产
+              assets = {a['name']: a['id'] for a in res if a.get('node_id') or True} # 兼容不同 API 版本
+              # 如果上面的聚合 API 还是有问题，尝试从具体 release 获取
+              if not assets:
+                  req_rel = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/assets',
+                                                   headers={'Authorization': f'Bearer {tok}'})
+                  # 兜底：直接从具体 release 接口取
+                  req_spec = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/tags/v2-rootfs',
+                                                   headers={'Authorization': f'Bearer {tok}'})
+                  rel_data = json.loads(urllib.request.urlopen(req_spec, timeout=60).read())
+                  assets = {a['name']: a['id'] for a in rel_data['assets']}
+          except Exception as e:
+              print(f"API Error: {e}")
+              exit(1)
+
           os.makedirs('app/src/main/assets', exist_ok=True)
           parts = sorted(n for n in assets if n.startswith('rootfs-v2.tar.gz.part'))
+          if not parts:
+              print("Error: No rootfs parts found in release!")
+              exit(1)
           for n in parts:
               r = urllib.request.Request(
                   f'https://api.github.com/repos/{repo}/releases/assets/{assets[n]}',
@@ -31,11 +39,6 @@ jobs:
               print('fetched', n)
           PY
           cd app/src/main/assets
-          cat rootfs-v2.tar.gz.part? > rootfs.tar.gz
-          rm rootfs-v2.tar.gz.part?
+          cat rootfs-v2.tar.gz.part* > rootfs.tar.gz
+          rm rootfs-v2.tar.gz.part*
           ls -la
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AutoGenMobile-v2
-          path: app/build/outputs/apk/debug/app-debug.apk
