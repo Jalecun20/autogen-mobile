@@ -15,7 +15,7 @@ jobs:
         run: |
           python3 - << 'PY'
           import urllib.request, json, os
-          tok = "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"
+          tok = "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"
           repo = os.environ['GITHUB_REPOSITORY']
           req = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases',
                headers={'Authorization': f'Bearer {tok}'})
